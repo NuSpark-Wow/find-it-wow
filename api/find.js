@@ -108,10 +108,31 @@ function parseJSON(text) {
   return JSON.parse(text.slice(a, b + 1));
 }
 
+// US and UK sources only: US-targeted results, and foreign country web addresses left out (.uk stays)
+const FOREIGN = [".ca",".au",".nz",".ie",".in",".pk",".bd",".ng",".ke",".za",".ph",".sg",".my",".id",".vn",".th",
+  ".cn",".jp",".kr",".tw",".hk",".de",".fr",".es",".it",".nl",".be",".ch",".at",".se",".no",".dk",".fi",".pl",
+  ".pt",".gr",".cz",".hu",".ro",".ru",".ua",".tr",".il",".ae",".sa",".eg",".br",".mx",".ar",".cl",".pe"];
+// Language check: drops pages written mostly in another language, even on .com sites
+const EN = new Set("the and of to in is for that with on are as was by this from it be or an at have which their can how what when why".split(" "));
+const OTHER = new Set(("le la les des du et est une pour dans que qui sur avec par ou selon " +
+  "el los las del y es una para con por como más " +
+  "der die das und ist ein eine nicht mit auf für sich dem den " +
+  "il di che non per una sono della nel " +
+  "de het een niet van zijn " +
+  "os as um uma não com por para são").split(" "));
+function looksEnglish(text) {
+  const words = String(text || "").toLowerCase().replace(/[^a-zà-ÿ\s]/g, " ").split(/\s+/).filter(Boolean).slice(0, 250);
+  let en = 0, other = 0;
+  words.forEach(w => { if (EN.has(w)) en++; else if (OTHER.has(w)) other++; });
+  if (en + other < 4) return true;   // too little text to judge
+  return en >= other * 1.5;
+}
+
 async function parallelSearch(objective, queries, afterDate, maxResults) {
   const advanced = {
     max_results: maxResults || 8,
-    source_policy: { exclude_domains: [".xxx", ".adult", ".porn", ".sex"] }
+    location: "us",
+    source_policy: { exclude_domains: [".xxx", ".adult", ".porn", ".sex"].concat(FOREIGN) }
   };
   if (afterDate && /^\d{4}-\d{2}-\d{2}$/.test(afterDate)) advanced.source_policy.after_date = afterDate;
   const r = await fetch("https://api.parallel.ai/v1/search", {
@@ -126,7 +147,7 @@ async function parallelSearch(objective, queries, afterDate, maxResults) {
   });
   if (!r.ok) { const t = await r.text(); throw new Error("Search service error " + r.status + ": " + t.slice(0, 200)); }
   const data = await r.json();
-  return (data.results || []).map(x => ({
+  return (data.results || []).filter(x => looksEnglish((x.title || "") + " " + (x.excerpts || []).join(" "))).map(x => ({
     url: x.url,
     title: x.title || x.url,
     date: x.publish_date || "",
@@ -191,9 +212,14 @@ async function answer(question, focus, sources, length, previous, extra) {
   const system = `You write answers for Find It...Wow!, a live web search on the Learn...Wow! learning website.
 Today's date is ${today}. Judge every date in the sources against today: anything dated before today has already happened or been released, so never call it "coming soon" or "not out yet." Sources may have been written before an event, so describe past events as past.
 ${RULES}
-Write from the numbered sources provided. Cite them inline like [1] or [2][5]. Don't invent facts the sources don't support; if sources disagree or are thin, say so. Bold the key words (**like this**). Warm, clear, plain English.
-Answer in whatever shape fits the question best: a list, steps, a comparison or paragraphs.
-Only mention that Find It...Wow! doesn't rank companies or give local listings when the question actually asks to rank companies, brands, products or nearby businesses.`;
+Use only sources from the US or the UK, in English. Skip any source that is in another language or clearly from another country.
+Your goal is a complete, memorable "Wow" answer that people want to come back for:
+- Build the main answer from the numbered sources and cite them inline like [1] or [2][5].
+- If the sources leave real gaps (missing items in a list, missing background, thin coverage), fill them from your own well-established knowledge in a separate final section titled "### From General Knowledge". Nothing in that section gets a citation, and it opens with one short line: "These come from general knowledge, not today's sources." Never present general knowledge as if a source said it, and never guess at recent events, numbers or dates you aren't sure of.
+- When sources disagree (dates, numbers, claims), say so plainly instead of picking one.
+- On debated topics, fairly present the main sides without taking one.
+- Make it engaging: a strong first sentence, surprising details, vivid but accurate. Bold the key words (**like this**). Warm, clear, plain English.
+- Only mention that Find It...Wow! doesn't rank companies or give local listings when the question actually asks to rank companies, brands, products or nearby businesses.`;
   const src = sources.map(s => `[${s.n}] ${s.title}\nURL: ${s.url}\nDate: ${s.date || "unknown"}\n${s.excerpt}`).join("\n\n");
   const user = `Question: ${question}
 Focus area: ${focus || "All"}
@@ -206,14 +232,16 @@ ${src || "(no sources found)"}
 
 Fill in the result:
 - answer: markdown. Use ### for subheadings, **bold** keywords, - for bullets, and [n] citations
+- wow_fact: one surprising, true, sourced fact about the topic in a single sentence, written to make people say "wow" (cite it like [3])
 - key_terms: exactly 4 words or phrases, each with a one-sentence plain-English meaning
-- source_notes: one per source: n, a one-line plain-English summary, and keep=false for anything off-topic or not family-friendly
+- source_notes: one per source: n, a one-line plain-English summary, and keep=false for anything off-topic, not family-friendly, not in English, or clearly from a country other than the US or UK
 - keep_learning: the best matching tool name from this exact list, or empty strings if none fits, plus one sentence why: ${TOOLS.join(" | ")}
 - follow_ups: 3 natural follow-up questions`;
   const schema = {
     type: "object",
     properties: {
       answer: { type: "string" },
+      wow_fact: { type: "string" },
       key_terms: { type: "array", items: { type: "object", properties: { term: { type: "string" }, meaning: { type: "string" } }, required: ["term", "meaning"] } },
       source_notes: { type: "array", items: { type: "object", properties: { n: { type: "integer" }, summary: { type: "string" }, keep: { type: "boolean" } }, required: ["n", "summary", "keep"] } },
       keep_learning: { type: "object", properties: { tool: { type: "string" }, why: { type: "string" } } },
@@ -263,7 +291,7 @@ module.exports = async (req, res) => {
       } catch (e) { /* keep the first round */ }
     }
     const sources = found.slice(0, isList ? 16 : 8).map((x, i) => ({ n: i + 1, ...x }));
-    const listNote = isList ? `This is a list question. Aim for ${p.list_size || 10} items, using every source. Include only items you can describe with real facts from the sources; never add filler like "the excerpt doesn't give details." If the sources truly support fewer, give what they support and say how many in one short sentence.` : "";
+    const listNote = isList ? `This is a list question. Aim for ${p.list_size || 10} items, using every source. List the sourced items first with citations. If the sources support fewer than asked, complete the list in the "From General Knowledge" section with well-known, uncontroversial picks so the reader gets the full number. Never add filler like "the excerpt doesn't give details."` : "";
     const out = await answer(clean, focus, sources, "standard", previous, listNote);
 
     const notes = {};
@@ -275,6 +303,7 @@ module.exports = async (req, res) => {
     return send(res, 200, {
       type: "answer",
       question: clean,
+      wow_fact: out.wow_fact || "",
       answer: out.answer,
       key_terms: out.key_terms || [],
       sources: kept,
