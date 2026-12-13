@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Find It...Wow! | Learn...Wow!</title>
+<style>
+  :root{
+    --navy:#0f1f3d; --navy2:#17305c; --orange:#ff7a1a; --gold:#ffc23d;
+    --cream:#fff8ee; --ink:#1d2433; --muted:#5d6678; --line:#e3e6ee; --card:#ffffff; --green:#1f9d6a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--cream);color:var(--ink);line-height:1.55}
+  .wrap{max-width:980px;margin:0 auto;padding:18px 16px 40px}
+  /* banner */
+  .banner{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;margin-bottom:14px}
+  .tile{background:linear-gradient(160deg,var(--navy2),var(--navy));color:#fff;border-radius:12px;padding:12px 4px;text-align:center;font-size:12px;font-weight:600}
+  .tile span{display:block;font-size:26px;margin-bottom:4px}
+  @media(max-width:640px){.banner{grid-template-columns:repeat(4,1fr)}}
+  .hero{background:var(--navy);color:#fff;border-radius:18px;padding:22px 20px;position:relative;overflow:hidden}
+  .hero h1{margin:0;font-size:32px;letter-spacing:.3px}
+  .hero h1 em{color:var(--gold);font-style:normal}
+  .hero p{margin:6px 0 0;color:#d9e2f5}
+  .controls{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
+  .controls button{background:#fff;border:1.5px solid var(--navy2);color:var(--navy2);border-radius:20px;padding:6px 14px;font-weight:600;cursor:pointer;font-size:13px}
+  .controls button:hover{background:var(--navy2);color:#fff}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:14px;box-shadow:0 2px 10px rgba(15,31,61,.05)}
+  .examples{font-size:14px;color:var(--muted);margin:0 0 6px}
+  .examples b{color:var(--navy2)}
+  textarea{width:100%;min-height:86px;border:2px solid var(--line);border-radius:12px;padding:12px;font-size:16px;font-family:inherit;resize:vertical}
+  textarea:focus{outline:none;border-color:var(--orange)}
+  .boxtools{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+  .mini{background:#f1f3f8;border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-size:12px;cursor:pointer;color:var(--ink)}
+  .mini.on{background:#ffe7d4;border-color:var(--orange)}
+  .mic{background:#fff;border:1.5px solid var(--orange);color:var(--orange);font-weight:700}
+  .mic.live{background:var(--orange);color:#fff;animation:pulse 1.2s infinite}
+  @keyframes pulse{50%{box-shadow:0 0 0 6px rgba(255,122,26,.25)}}
+  .erasebox{display:none;border:2px dashed var(--orange);border-radius:12px;padding:10px;margin-top:6px;background:#fff9f3}
+  .erasebox .w{display:inline-block;margin:3px;padding:3px 8px;border-radius:6px;background:#fff;border:1px solid var(--line);cursor:pointer}
+  .erasebox .w:hover{background:#ffd9d9;text-decoration:line-through}
+  .erasebox small{display:block;color:var(--muted);margin-bottom:6px}
+  .label{font-weight:700;margin:14px 0 6px;color:var(--navy2)}
+  .chips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  @media(max-width:640px){.chips{grid-template-columns:repeat(2,1fr)}}
+  .chip{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:8px;font-size:14px;cursor:pointer;text-align:center}
+  .chip.on{border-color:var(--orange);background:#fff1e6;font-weight:700}
+  #otherWrap{display:none;margin-top:8px}
+  #otherWrap input{width:100%;border:2px solid var(--line);border-radius:10px;padding:9px;font-size:15px}
+  .go{margin-top:14px;width:100%;background:var(--orange);color:#fff;border:none;border-radius:12px;padding:14px;font-size:18px;font-weight:800;cursor:pointer}
+  .go:hover{filter:brightness(1.05)}
+  /* waiting */
+  #waiting{display:none;text-align:center}
+  .hourglass{font-size:46px;display:inline-block;animation:flip 2s infinite ease-in-out}
+  @keyframes flip{0%,40%{transform:rotate(0)}50%,90%{transform:rotate(180deg)}100%{transform:rotate(360deg)}}
+  .dyk{background:#fff1e6;border-radius:12px;padding:14px;margin-top:10px;min-height:60px}
+  .dyk b{color:var(--orange)}
+  /* results */
+  #results{display:none}
+  .answer h3{color:var(--navy2);margin:18px 0 6px}
+  .answer p{margin:8px 0}
+  .answer a.cite{font-size:12px;vertical-align:super;color:var(--orange);text-decoration:none;font-weight:700}
+  .answer ul{margin:6px 0 6px 20px}
+  .terms{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  @media(max-width:640px){.terms{grid-template-columns:1fr}}
+  .term{background:#f5f8ff;border-radius:10px;padding:10px;font-size:14px}
+  .term b{color:var(--navy2)}
+  .sources{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  @media(max-width:640px){.sources{grid-template-columns:1fr}}
+  .src{border:1px solid var(--line);border-radius:12px;padding:12px;font-size:14px;background:#fff}
+  .src .num{display:inline-block;background:var(--navy2);color:#fff;border-radius:6px;padding:0 7px;font-size:12px;margin-right:6px}
+  .src a{color:var(--navy2);font-weight:700;text-decoration:none}
+  .src .dom{color:var(--green);font-size:12px;margin-top:2px}
+  .src p{margin:6px 0 0;color:var(--muted)}
+  .actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+  @media(max-width:640px){.actions{grid-template-columns:repeat(2,1fr)}}
+  .actions button{background:var(--navy2);color:#fff;border:none;border-radius:10px;padding:10px;font-weight:700;cursor:pointer}
+  .actions button.alt{background:#fff;color:var(--navy2);border:1.5px solid var(--navy2)}
+  .string{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;background:#fff}
+  .string .eng{font-weight:800;color:var(--navy2)}
+  .string code{display:block;background:#0f1f3d;color:#ffe2a8;border-radius:8px;padding:10px;margin:8px 0;font-size:14px;white-space:pre-wrap;word-break:break-word}
+  .string .tip{font-size:13px;color:var(--muted)}
+  .copy{background:var(--orange);color:#fff;border:none;border-radius:8px;padding:5px 12px;font-weight:700;cursor:pointer;font-size:13px}
+  .keep{background:linear-gradient(135deg,#fff1e6,#fff8ee);border:2px solid var(--gold);border-radius:14px;padding:14px}
+  .keep a{color:var(--navy2);font-weight:800}
+  details{border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:#fff;margin-top:10px}
+  summary{font-weight:800;color:var(--navy2);cursor:pointer}
+  .tricks{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:10px}
+  @media(max-width:640px){.tricks{grid-template-columns:1fr}}
+  .trick{background:#f5f8ff;border-radius:10px;padding:10px;font-size:14px}
+  .trick code{background:#0f1f3d;color:#ffe2a8;border-radius:5px;padding:1px 6px}
+  .fups{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .fups button{background:#fff;border:1.5px solid var(--orange);color:var(--orange);border-radius:18px;padding:5px 12px;cursor:pointer;font-size:13px}
+  .note{font-size:12px;color:var(--muted);margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+  .msg{background:#fff1e6;border-left:5px solid var(--orange);border-radius:10px;padding:12px;margin-top:10px}
+  h2.sec{font-size:20px;color:var(--navy);margin:22px 0 10px}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:8px 16px;border-radius:20px;font-size:14px;display:none;z-index:9}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Banner of images -->
+  <div class="banner" aria-hidden="true">
+    <div class="tile"><span>📰</span>News</div>
+    <div class="tile"><span>🔬</span>Science</div>
+    <div class="tile"><span>🏛️</span>History</div>
+    <div class="tile"><span>🛠️</span>How-To</div>
+    <div class="tile"><span>💻</span>Technology</div>
+    <div class="tile"><span>🌿</span>Nature</div>
+    <div class="tile"><span>🚀</span>Space</div>
+    <div class="tile"><span>🔗</span>Sources</div>
+  </div>
+
+  <div class="hero">
+    <h1>Find It<em>...Wow!</em></h1>
+    <p>Search the live web. No ads. No sponsored listings. Just answers with real sources.</p>
+  </div>
+
+  <div class="controls">
+    <button onclick="stopAll()">⏹ Stop</button>
+    <button id="pauseBtn" onclick="togglePause()">⏸ Pause</button>
+    <button onclick="restart()">🔄 Restart</button>
+    <button onclick="closeResults()">✖ Close</button>
+    <button onclick="backToStart()">⏮ Back to Start</button>
+  </div>
+
+  <!-- Search panel -->
+  <div class="panel" id="searchPanel">
+    <p class="examples">Try: <b>What's new with the Artemis moon missions?</b> · <b>How do heat pumps work?</b> · <b>Why are honeybees declining?</b></p>
+    <textarea id="q" aria-label="Your question"></textarea>
+    <div class="boxtools">
+      <button class="mini mic" id="micBtn" onclick="toggleMic('q','micBtn')">🎤 Speak</button>
+      <button class="mini" onclick="toggleErase('q','eraseQ',this)">Erase</button>
+      <button class="mini" onclick="clearBox('q')">Clear</button>
+    </div>
+    <div class="erasebox" id="eraseQ"></div>
+
+    <div class="label">What kind of search?</div>
+    <div class="chips" id="chips">
+      <div class="chip on" data-v="All">🌐 All</div>
+      <div class="chip" data-v="Latest News">📰 Latest News</div>
+      <div class="chip" data-v="Science">🔬 Science</div>
+      <div class="chip" data-v="Technology">💻 Technology</div>
+      <div class="chip" data-v="History">🏛️ History</div>
+      <div class="chip" data-v="How-To">🛠️ How-To</div>
+      <div class="chip" data-v="Nature and Space">🌿 Nature &amp; Space</div>
+      <div class="chip" data-v="Other">✏️ Other</div>
+    </div>
+    <div id="otherWrap">
+      <p class="examples">Type your own focus, for example: sports history, music, cooking science</p>
+      <input id="otherInput" aria-label="Your own focus">
+      <div class="boxtools">
+        <button class="mini" onclick="toggleErase('otherInput','eraseO',this)">Erase</button>
+        <button class="mini" onclick="clearBox('otherInput')">Clear</button>
+      </div>
+      <div class="erasebox" id="eraseO"></div>
+    </div>
+
+    <button class="go" onclick="startSearch()">🔍 Find It</button>
+  </div>
+
+  <!-- Clarify -->
+  <div class="panel" id="clarifyPanel" style="display:none">
+    <div class="msg"><b>Quick question so I can search better:</b> <span id="clarifyText"></span></div>
+    <p class="examples" style="margin-top:10px">Type your answer below, or tap "Search Anyway".</p>
+    <textarea id="clar" aria-label="Your answer"></textarea>
+    <div class="boxtools">
+      <button class="mini mic" id="micClar" onclick="toggleMic('clar','micClar')">🎤 Speak</button>
+      <button class="mini" onclick="toggleErase('clar','eraseC',this)">Erase</button>
+      <button class="mini" onclick="clearBox('clar')">Clear</button>
+    </div>
+    <div class="erasebox" id="eraseC"></div>
+    <div class="actions" style="grid-template-columns:repeat(2,1fr)">
+      <button onclick="answerClarify()">Send</button>
+      <button class="alt" onclick="searchAnyway()">Search Anyway</button>
+    </div>
+  </div>
+
+  <!-- Waiting -->
+  <div class="panel" id="waiting">
+    <div class="hourglass">⏳</div>
+    <div style="font-weight:700;color:var(--navy2)">Searching the live web...</div>
+    <div class="dyk" id="dyk"></div>
+  </div>
+
+  <!-- Results -->
+  <div id="results">
+    <div class="panel">
+      <div id="msgArea"></div>
+      <div class="answer" id="answer"></div>
+
+      <div class="actions">
+        <button onclick="rewrite('double')">📄 Double Length</button>
+        <button onclick="rewrite('simple')">🧒 Simplify</button>
+        <button class="alt" onclick="copyForAI()">🤖 Copy for Another AI</button>
+        <button class="alt" onclick="backToStart()">🔍 New Search</button>
+      </div>
+      <p class="examples" style="margin-top:8px"><b>Gain Another Perspective:</b> tap "Copy for Another AI," paste it into ChatGPT, Gemini or any AI you use, and see what it adds.</p>
+
+      <h2 class="sec">🔑 Key Words in Plain English</h2>
+      <div class="terms" id="terms"></div>
+
+      <h2 class="sec">🔗 Sources</h2>
+      <div class="sources" id="sources"></div>
+
+      <div id="keepArea"></div>
+
+      <h2 class="sec">💬 Keep Going</h2>
+      <p class="examples">Ask a follow-up, or tap one of these:</p>
+      <div class="fups" id="fups"></div>
+      <textarea id="fq" aria-label="Your follow-up question" style="margin-top:10px"></textarea>
+      <div class="boxtools">
+        <button class="mini mic" id="micF" onclick="toggleMic('fq','micF')">🎤 Speak</button>
+        <button class="mini" onclick="toggleErase('fq','eraseF',this)">Erase</button>
+        <button class="mini" onclick="clearBox('fq')">Clear</button>
+      </div>
+      <div class="erasebox" id="eraseF"></div>
+      <button class="go" onclick="followUp()">Ask Follow-Up</button>
+
+      <h2 class="sec">🧭 Search It Yourself</h2>
+      <p class="examples">Copy a search, then paste it into that site's search bar.</p>
+      <div id="strings"></div>
+
+      <details>
+        <summary>🎓 Learn the Search Tricks</summary>
+        <div class="tricks">
+          <div class="trick"><b>Exact phrase:</b> put words in <code>"quotes"</code> to find that exact phrase. Example: <code>"honeybee decline"</code></div>
+          <div class="trick"><b>Leave words out:</b> a <b>minus sign</b> removes a word. Example: <code>jaguar -car</code></div>
+          <div class="trick"><b>One website only:</b> <code>site:</code> searches inside one site. Example: <code>moon site:nasa.gov</code></div>
+          <div class="trick"><b>Either word:</b> <code>OR</code> (in capitals) finds pages with either word. Example: <code>solar OR wind</code></div>
+          <div class="trick"><b>File type:</b> <code>filetype:pdf</code> finds PDF documents, like reports and guides.</div>
+          <div class="trick"><b>In the title:</b> <code>intitle:</code> finds pages with a word in the headline. Example: <code>intitle:volcano</code></div>
+          <div class="trick"><b>By date (Google):</b> <code>after:2026-01-01</code> or <code>before:2020-01-01</code> narrows results by date.</div>
+          <div class="trick"><b>Fill in the blank:</b> an <b>asterisk</b> inside quotes stands for a missing word. Example: <code>"the * of the solar system"</code></div>
+        </div>
+      </details>
+
+      <div class="note">Find It...Wow! uses AI and live web sources. AI can make mistakes, so it's always good to double-check important facts with the sources. Medical, legal and money topics are general education only — please check with a professional for advice about your situation. Find It...Wow! doesn't rank companies or give local "near me" listings.</div>
+    </div>
+  </div>
+
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== Keep Learning: add each tool's page address here =====
+const TOOL_LINKS = {
+  "The Answer Man": "https://nusparklearnwow.com/",
+  "The Lecture Hall": "https://nusparklearnwow.com/",
+  "Show Me the History": "https://nusparklearnwow.com/",
+  "The Time Machine": "https://nusparklearnwow.com/",
+  "The Waiting Room": "https://nusparklearnwow.com/",
+  "The Boardroom": "https://nusparklearnwow.com/",
+  "The Buyer's Guide": "https://nusparklearnwow.com/",
+  "The Travel Agent": "https://nusparklearnwow.com/",
+  "Catch-Up News Desk": "https://nusparklearnwow.com/",
+  "The Health Club": "https://nusparklearnwow.com/",
+  "Money 101": "https://nusparklearnwow.com/",
+  "Built to Thrill": "https://nusparklearnwow.com/",
+  "The Transportation Hub": "https://nusparklearnwow.com/",
+  "Up to Down to Way Down": "https://nusparklearnwow.com/",
+  "The Brain Truth": "https://nusparklearnwow.com/",
+  "Fix It. Clean It. Maintain It.": "https://nusparklearnwow.com/",
+  "The Famous Person Museum": "https://nusparklearnwow.com/",
+  "The Business History Museum": "https://nusparklearnwow.com/",
+  "What's That Job?": "https://nusparklearnwow.com/",
+  "Word & Grammar Guide": "https://nusparklearnwow.com/",
+  "Our World of Numbers": "https://nusparklearnwow.com/",
+  "Wonders from Above": "https://nusparklearnwow.com/",
+  "The Assembly Line": "https://nusparklearnwow.com/",
+  "The Science and Math of Life": "https://nusparklearnwow.com/"
+};
+
+const API = "/api/find";
+const FACTS = [
+  "The first website went live in <b>1991</b> at CERN, the European physics lab.",
+  "Google's name comes from <b>googol</b> — the number 1 followed by 100 zeros.",
+  "<b>Archie</b>, from 1990, is often called the very first internet search engine.",
+  "Putting words in <b>quotation marks</b> tells a search engine to find that exact phrase.",
+  "A <b>minus sign</b> in front of a word tells a search engine to leave it out.",
+  "<b>site:</b> lets you search inside just one website, like site:nasa.gov.",
+  "<b>Wikipedia</b> launched in 2001.",
+  "<b>Yahoo!</b> started in 1994 as a hand-built directory of websites.",
+  "<b>www</b> stands for World Wide Web.",
+  "Typing <b>OR</b> in capitals finds pages with either word.",
+  "<b>filetype:pdf</b> finds PDF documents, like reports and guides.",
+  "Checking <b>two or more sources</b> is one of the best habits a researcher can have."
+];
+
+let state = { question:"", focus:"All", previous:"", data:null, controller:null, paused:false, lastReq:null, revealTimer:null, dykTimer:null };
+
+// ---------- focus chips ----------
+document.querySelectorAll(".chip").forEach(c => c.onclick = () => {
+  document.querySelectorAll(".chip").forEach(x => x.classList.remove("on"));
+  c.classList.add("on");
+  document.getElementById("otherWrap").style.display = c.dataset.v === "Other" ? "block" : "none";
+});
+function getFocus(){
+  const on = document.querySelector(".chip.on");
+  if (!on) return "All";
+  if (on.dataset.v === "Other") return document.getElementById("otherInput").value.trim() || "All";
+  return on.dataset.v;
+}
+
+// ---------- text box tools ----------
+function clearBox(id){ document.getElementById(id).value = ""; refreshErase(id); }
+function toggleErase(id, boxId, btn){
+  const box = document.getElementById(boxId);
+  const open = box.style.display !== "block";
+  box.style.display = open ? "block" : "none";
+  btn.classList.toggle("on", open);
+  btn.textContent = open ? "Done" : "Erase";
+  box.dataset.for = id;
+  if (open) refreshErase(id);
+}
+function refreshErase(id){
+  document.querySelectorAll(".erasebox").forEach(box => {
+    if (box.dataset.for !== id || box.style.display !== "block") return;
+    const words = document.getElementById(id).value.split(/\s+/).filter(Boolean);
+    box.innerHTML = "<small>Tap a word to erase it.</small>";
+    words.forEach((w, i) => {
+      const s = document.createElement("span");
+      s.className = "w"; s.textContent = w;
+      s.onclick = () => {
+        const arr = document.getElementById(id).value.split(/\s+/).filter(Boolean);
+        arr.splice(i, 1);
+        document.getElementById(id).value = arr.join(" ");
+        refreshErase(id);
+      };
+      box.appendChild(s);
+    });
+  });
+}
+["q","clar","fq","otherInput"].forEach(id => document.getElementById(id).addEventListener("input", () => refreshErase(id)));
+
+// ---------- microphone (stays on through pauses until you tap Find/Send) ----------
+let rec = null, micTarget = null, micBtnId = null, micWanted = false;
+function toggleMic(target, btnId){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR){ toast("Voice typing isn't available in this browser."); return; }
+  if (micWanted && micTarget === target){ stopMic(); return; }
+  stopMic();
+  micTarget = target; micBtnId = btnId; micWanted = true;
+  rec = new SR(); rec.continuous = true; rec.interimResults = false; rec.lang = "en-US";
+  rec.onresult = e => {
+    for (let i = e.resultIndex; i < e.results.length; i++){
+      if (e.results[i].isFinal){
+        const box = document.getElementById(micTarget);
+        box.value = (box.value + " " + e.results[i][0].transcript).trim();
+        refreshErase(micTarget);
+      }
+    }
+  };
+  rec.onend = () => { if (micWanted) { try { rec.start(); } catch(e){} } };
+  try { rec.start(); } catch(e){}
+  document.getElementById(btnId).classList.add("live");
+  document.getElementById(btnId).textContent = "🎤 Listening... tap to stop";
+}
+function stopMic(){
+  micWanted = false;
+  if (rec){ try { rec.stop(); } catch(e){} rec = null; }
+  if (micBtnId){ const b = document.getElementById(micBtnId); b.classList.remove("live"); b.textContent = "🎤 Speak"; }
+}
+
+// ---------- waiting facts ----------
+function showWaiting(on){
+  document.getElementById("waiting").style.display = on ? "block" : "none";
+  clearInterval(state.dykTimer);
+  if (on){
+    let i = Math.floor(Math.random() * FACTS.length);
+    const show = () => { if (!state.paused){ document.getElementById("dyk").innerHTML = "<b>Did You Know?</b> " + FACTS[i % FACTS.length]; i++; } };
+    show(); state.dykTimer = setInterval(show, 5000);
+  }
+}
+
+// ---------- requests ----------
+async function call(payload){
+  state.lastReq = payload;
+  state.controller = new AbortController();
+  showWaiting(true);
+  try {
+    const r = await fetch(API, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(payload), signal: state.controller.signal });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || "Something went wrong.");
+    return data;
+  } finally { showWaiting(false); }
+}
+
+async function startSearch(skipClarify){
+  stopMic();
+  const q = document.getElementById("q").value.trim();
+  if (!q){ toast("Type or speak a question first."); return; }
+  state.question = q; state.focus = getFocus(); state.previous = "";
+  document.getElementById("clarifyPanel").style.display = "none";
+  document.getElementById("results").style.display = "none";
+  try {
+    const data = await call({ action:"search", question:q, focus:state.focus, skipClarify: !!skipClarify });
+    handle(data);
+  } catch(e){ if (e.name !== "AbortError") showMessage(e.message); }
+}
+
+function handle(data){
+  if (data.type === "clarify"){
+    document.getElementById("clarifyText").textContent = data.question;
+    document.getElementById("clarifyPanel").style.display = "block";
+    return;
+  }
+  if (data.type === "blocked"){ showMessage(data.message); return; }
+  state.data = data;
+  render(data);
+}
+
+function answerClarify(){
+  stopMic();
+  const extra = document.getElementById("clar").value.trim();
+  if (extra) document.getElementById("q").value = state.question + " — " + extra;
+  clearBox("clar");
+  startSearch(true);
+}
+function searchAnyway(){ stopMic(); startSearch(true); }
+
+async function followUp(text){
+  stopMic();
+  const q = (text || document.getElementById("fq").value).trim();
+  if (!q){ toast("Type or speak a follow-up first."); return; }
+  const prev = state.question;
+  state.previous = prev; state.question = q;
+  try {
+    const data = await call({ action:"search", question:q, focus:state.focus, previous:prev, skipClarify:true });
+    clearBox("fq");
+    handle(data);
+    window.scrollTo({ top: document.getElementById("results").offsetTop - 10, behavior:"smooth" });
+  } catch(e){ if (e.name !== "AbortError") showMessage(e.message); }
+}
+
+async function rewrite(length){
+  if (!state.data || !state.data.sources) return;
+  try {
+    const data = await call({ action:"rewrite", length, question:state.question, focus:state.focus, previous:state.previous, sources:state.data.sources });
+    state.data.answer = data.answer;
+    if (data.key_terms && data.key_terms.length) state.data.key_terms = data.key_terms;
+    render(state.data);
+  } catch(e){ if (e.name !== "AbortError") showMessage(e.message); }
+}
+
+// ---------- rendering ----------
+function esc(s){ return String(s||"").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c])); }
+function md(text){
+  const lines = esc(text).split(/\n/);
+  let html = "", inList = false;
+  const inline = t => t.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\[(\d+)\]/g, (m, n) => `<a class="cite" href="#src${n}">[${n}]</a>`);
+  for (const raw of lines){
+    const l = raw.trim();
+    if (/^[-•]\s+/.test(l)){ if (!inList){ html += "<ul>"; inList = true; } html += "<li>" + inline(l.replace(/^[-•]\s+/, "")) + "</li>"; continue; }
+    if (inList){ html += "</ul>"; inList = false; }
+    if (!l) continue;
+    if (/^#{2,4}\s+/.test(l)) html += "<h3>" + inline(l.replace(/^#{2,4}\s+/, "")) + "</h3>";
+    else html += "<p>" + inline(l) + "</p>";
+  }
+  if (inList) html += "</ul>";
+  return html;
+}
+function domain(u){ try { return new URL(u).hostname.replace(/^www\./, ""); } catch(e){ return ""; } }
+
+function render(d){
+  document.getElementById("msgArea").innerHTML = state.previous ? `<p class="examples">Follow-up: <b>${esc(state.question)}</b></p>` : `<p class="examples">You asked: <b>${esc(state.question)}</b></p>`;
+  document.getElementById("results").style.display = "block";
+  reveal(md(d.answer || ""));
+
+  document.getElementById("terms").innerHTML = (d.key_terms || []).slice(0,4).map(t => `<div class="term"><b>${esc(t.term)}:</b> ${esc(t.meaning)}</div>`).join("");
+
+  document.getElementById("sources").innerHTML = (d.sources || []).map(s => `
+    <div class="src" id="src${s.n}">
+      <span class="num">${s.n}</span><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a>
+      <div class="dom">${esc(domain(s.url))}${s.date ? " · " + esc(s.date) : ""}</div>
+      <p>${esc(s.summary || "")}</p>
+    </div>`).join("") || "<p>No sources came back for this one. Try rewording your question.</p>";
+
+  const k = d.keep_learning;
+  if (k && k.tool && TOOL_LINKS[k.tool]){
+    document.getElementById("keepArea").innerHTML = `<h2 class="sec">🌟 Keep Learning on Learn...Wow!</h2><div class="keep"><a href="${TOOL_LINKS[k.tool]}" target="_top">${esc(k.tool)} →</a><br>${esc(k.why || "")}</div>`;
+  } else document.getElementById("keepArea").innerHTML = "";
+
+  document.getElementById("fups").innerHTML = "";
+  (d.follow_ups || []).slice(0,3).forEach(f => {
+    const b = document.createElement("button"); b.textContent = f; b.onclick = () => followUp(f);
+    document.getElementById("fups").appendChild(b);
+  });
+
+  const es = d.engine_strings || {};
+  const names = { google:"Google", youtube:"YouTube", reddit:"Reddit", linkedin:"LinkedIn" };
+  document.getElementById("strings").innerHTML = Object.keys(names).filter(k => es[k] && es[k].query).map(k => `
+    <div class="string">
+      <span class="eng">${names[k]}</span>
+      <code id="str_${k}">${esc(es[k].query)}</code>
+      <button class="copy" onclick="copyText(document.getElementById('str_${k}').textContent)">Copy</button>
+      <div class="tip">${esc(es[k].tip || "")}</div>
+    </div>`).join("");
+}
+
+function reveal(html){
+  clearTimeout(state.revealTimer);
+  const el = document.getElementById("answer");
+  const parts = html.split(/(?=<h3>|<p>|<ul>)/);
+  el.innerHTML = ""; let i = 0;
+  const step = () => {
+    if (state.paused){ state.revealTimer = setTimeout(step, 300); return; }
+    if (i >= parts.length) return;
+    el.insertAdjacentHTML("beforeend", parts[i++]);
+    state.revealTimer = setTimeout(step, 260);
+  };
+  step();
+}
+
+// ---------- controls ----------
+function stopAll(){
+  stopMic();
+  if (state.controller) state.controller.abort();
+  clearTimeout(state.revealTimer);
+  showWaiting(false);
+  toast("Stopped.");
+}
+function togglePause(){
+  state.paused = !state.paused;
+  document.getElementById("pauseBtn").textContent = state.paused ? "▶ Resume" : "⏸ Pause";
+}
+async function restart(){
+  if (!state.lastReq){ toast("Nothing to restart yet."); return; }
+  try { const data = await call(state.lastReq); handle(data); } catch(e){ if (e.name !== "AbortError") showMessage(e.message); }
+}
+function closeResults(){ document.getElementById("results").style.display = "none"; document.getElementById("clarifyPanel").style.display = "none"; }
+function backToStart(){
+  stopAll();
+  ["q","clar","fq","otherInput"].forEach(clearBox);
+  document.querySelectorAll(".chip").forEach(x => x.classList.toggle("on", x.dataset.v === "All"));
+  document.getElementById("otherWrap").style.display = "none";
+  closeResults();
+  state = { question:"", focus:"All", previous:"", data:null, controller:null, paused:false, lastReq:null, revealTimer:null, dykTimer:null };
+  document.getElementById("pauseBtn").textContent = "⏸ Pause";
+  window.scrollTo({ top:0, behavior:"smooth" });
+}
+
+// ---------- copy ----------
+function copyText(t){
+  navigator.clipboard.writeText(t).then(() => toast("Copied!")).catch(() => toast("Couldn't copy — please select and copy by hand."));
+}
+function copyForAI(){
+  if (!state.data) return;
+  const src = (state.data.sources || []).map(s => `[${s.n}] ${s.title} — ${s.url}`).join("\n");
+  const plain = document.getElementById("answer").innerText;
+  copyText(`Review, double-check, and add relevant images.\n\nQuestion: ${state.question}\n\n${plain}\n\nSources:\n${src}`);
+}
+function showMessage(m){
+  document.getElementById("results").style.display = "block";
+  document.getElementById("msgArea").innerHTML = `<div class="msg">${esc(m)}</div>`;
+  ["answer","terms","sources","keepArea","fups","strings"].forEach(id => document.getElementById(id).innerHTML = "");
+}
+function toast(m){ const t = document.getElementById("toast"); t.textContent = m; t.style.display = "block"; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = "none", 2200); }
+
+document.getElementById("q").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey){ e.preventDefault(); startSearch(); } });
+</script>
+</body>
+</html>
