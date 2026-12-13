@@ -91,12 +91,13 @@ async function claudeTool(model, system, user, maxTokens, name, schema) {
     },
     body: JSON.stringify({
       model, max_tokens: maxTokens, system,
-      output_config: { format: { type: "json_schema", schema: strictify(schema) } },
+      output_config: { effort: "low", format: { type: "json_schema", schema: strictify(schema) } },
       messages: [{ role: "user", content: user }]
     })
   });
   if (!r.ok) { const t = await r.text(); throw new Error("AI service error " + r.status + ": " + t.slice(0, 200)); }
   const data = await r.json();
+  if (data.stop_reason === "max_tokens") throw new Error("The answer ran too long and was cut off");
   const text = (data.content || []).filter(x => x.type === "text").map(x => x.text).join("");
   return JSON.parse(text);
 }
@@ -173,7 +174,7 @@ Fill in the result:
     },
     required: ["status", "clean_question", "objective", "search_queries", "engine_strings"]
   };
-  return await claudeTool(PLAN_MODEL, system, user, 1200, "search_plan", schema);
+  return await claudeTool(PLAN_MODEL, system, user, 4000, "search_plan", schema);
 }
 
 // ---------- step 2: write the answer ----------
@@ -212,7 +213,7 @@ Fill in the result:
     },
     required: ["answer", "key_terms", "source_notes", "follow_ups"]
   };
-  return await claudeTool(ANSWER_MODEL, system, user, length === "double" ? 3600 : 2200, "search_answer", schema);
+  return await claudeTool(ANSWER_MODEL, system, user, length === "double" ? 14000 : 9000, "search_answer", schema);
 }
 
 // ---------- handler ----------
