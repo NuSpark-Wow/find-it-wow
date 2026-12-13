@@ -40,12 +40,6 @@
   .erasebox .w:hover{background:#ffd9d9;text-decoration:line-through}
   .erasebox small{display:block;color:var(--muted);margin-bottom:6px}
   .label{font-weight:700;margin:14px 0 6px;color:var(--navy2)}
-  .chips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-  @media(max-width:640px){.chips{grid-template-columns:repeat(2,1fr)}}
-  .chip{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:8px;font-size:14px;cursor:pointer;text-align:center}
-  .chip.on{border-color:var(--orange);background:#fff1e6;font-weight:700}
-  #otherWrap{display:none;margin-top:8px}
-  #otherWrap input{width:100%;border:2px solid var(--line);border-radius:10px;padding:9px;font-size:15px}
   .go{margin-top:14px;width:100%;background:var(--orange);color:#fff;border:none;border-radius:12px;padding:14px;font-size:18px;font-weight:800;cursor:pointer}
   .go:hover{filter:brightness(1.05)}
   /* waiting */
@@ -80,6 +74,9 @@
   .string code{display:block;background:#0f1f3d;color:#ffe2a8;border-radius:8px;padding:10px;margin:8px 0;font-size:14px;white-space:pre-wrap;word-break:break-word}
   .string .tip{font-size:13px;color:var(--muted)}
   .copy{background:var(--orange);color:#fff;border:none;border-radius:8px;padding:5px 12px;font-weight:700;cursor:pointer;font-size:13px}
+  .wow{background:linear-gradient(135deg,#ff7a1a,#ffb347);color:#fff;border-radius:14px;padding:14px 16px;font-size:17px;font-weight:600;margin:6px 0 10px}
+  .wow b.t{display:block;font-size:13px;letter-spacing:1px;text-transform:uppercase;opacity:.9;margin-bottom:2px}
+  .wow a.cite{color:#fff}
   .keep{background:linear-gradient(135deg,#fff1e6,#fff8ee);border:2px solid var(--gold);border-radius:14px;padding:14px}
   .keep a{color:var(--navy2);font-weight:800}
   details{border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:#fff;margin-top:10px}
@@ -134,27 +131,6 @@
       <button class="mini" onclick="clearBox('q')">Clear</button>
     </div>
     <div class="erasebox" id="eraseQ"></div>
-
-    <div class="label">What kind of search?</div>
-    <div class="chips" id="chips">
-      <div class="chip on" data-v="All">🌐 All</div>
-      <div class="chip" data-v="Latest News">📰 Latest News</div>
-      <div class="chip" data-v="Science">🔬 Science</div>
-      <div class="chip" data-v="Technology">💻 Technology</div>
-      <div class="chip" data-v="History">🏛️ History</div>
-      <div class="chip" data-v="How-To">🛠️ How-To</div>
-      <div class="chip" data-v="Nature and Space">🌿 Nature &amp; Space</div>
-      <div class="chip" data-v="Other">✏️ Other</div>
-    </div>
-    <div id="otherWrap">
-      <p class="examples">Type your own focus, for example: sports history, music, cooking science</p>
-      <input id="otherInput" aria-label="Your own focus">
-      <div class="boxtools">
-        <button class="mini" onclick="toggleErase('otherInput','eraseO',this)">Erase</button>
-        <button class="mini" onclick="clearBox('otherInput')">Clear</button>
-      </div>
-      <div class="erasebox" id="eraseO"></div>
-    </div>
 
     <button class="go" onclick="startSearch()">🔍 Find It</button>
   </div>
@@ -217,19 +193,7 @@
       <p class="examples">Copy a search, then paste it into that site's search bar.</p>
       <div id="strings"></div>
 
-      <details>
-        <summary>🎓 Learn the Search Tricks</summary>
-        <div class="tricks">
-          <div class="trick"><b>Exact phrase:</b> put words in <code>"quotes"</code> to find that exact phrase. Example: <code>"honeybee decline"</code></div>
-          <div class="trick"><b>Leave words out:</b> a <b>minus sign</b> removes a word. Example: <code>jaguar -car</code></div>
-          <div class="trick"><b>One website only:</b> <code>site:</code> searches inside one site. Example: <code>moon site:nasa.gov</code></div>
-          <div class="trick"><b>Either word:</b> <code>OR</code> (in capitals) finds pages with either word. Example: <code>solar OR wind</code></div>
-          <div class="trick"><b>File type:</b> <code>filetype:pdf</code> finds PDF documents, like reports and guides.</div>
-          <div class="trick"><b>In the title:</b> <code>intitle:</code> finds pages with a word in the headline. Example: <code>intitle:volcano</code></div>
-          <div class="trick"><b>By date (Google):</b> <code>after:2026-01-01</code> or <code>before:2020-01-01</code> narrows results by date.</div>
-          <div class="trick"><b>Fill in the blank:</b> an <b>asterisk</b> inside quotes stands for a missing word. Example: <code>"the * of the solar system"</code></div>
-        </div>
-      </details>
+      <div class="keep" style="margin-top:12px">🎓 <b>Want to learn search tricks like these?</b> <a href="https://search-master-five.vercel.app" target="_top">Try The Search Master →</a></div>
 
       <div class="note">Find It...Wow! uses AI and live web sources. AI can make mistakes, so it's always good to double-check important facts with the sources. Medical, legal and money topics are general education only — please check with a professional for advice about your situation. Find It...Wow! doesn't rank companies or give local "near me" listings.</div>
     </div>
@@ -285,18 +249,7 @@ const FACTS = [
 
 let state = { question:"", focus:"All", previous:"", data:null, controller:null, paused:false, lastReq:null, revealTimer:null, dykTimer:null };
 
-// ---------- focus chips ----------
-document.querySelectorAll(".chip").forEach(c => c.onclick = () => {
-  document.querySelectorAll(".chip").forEach(x => x.classList.remove("on"));
-  c.classList.add("on");
-  document.getElementById("otherWrap").style.display = c.dataset.v === "Other" ? "block" : "none";
-});
-function getFocus(){
-  const on = document.querySelector(".chip.on");
-  if (!on) return "All";
-  if (on.dataset.v === "Other") return document.getElementById("otherInput").value.trim() || "All";
-  return on.dataset.v;
-}
+function getFocus(){ return "All"; }
 
 // ---------- text box tools ----------
 function clearBox(id){ document.getElementById(id).value = ""; refreshErase(id); }
@@ -327,7 +280,7 @@ function refreshErase(id){
     });
   });
 }
-["q","clar","fq","otherInput"].forEach(id => document.getElementById(id).addEventListener("input", () => refreshErase(id)));
+["q","clar","fq"].forEach(id => document.getElementById(id).addEventListener("input", () => refreshErase(id)));
 
 // ---------- microphone (stays on through pauses until you tap Find/Send) ----------
 let rec = null, micTarget = null, micBtnId = null, micWanted = false;
@@ -452,7 +405,8 @@ function domain(u){ try { return new URL(u).hostname.replace(/^www\./, ""); } ca
 function render(d){
   document.getElementById("msgArea").innerHTML = state.previous ? `<p class="examples">Follow-up: <b>${esc(state.question)}</b></p>` : `<p class="examples">You asked: <b>${esc(state.question)}</b></p>`;
   document.getElementById("results").style.display = "block";
-  reveal(md(d.answer || ""));
+  const wow = d.wow_fact ? `<div class="wow"><b class="t">Wow Fact</b>${md(d.wow_fact).replace(/^<p>|<\/p>$/g, "")}</div>` : "";
+  reveal(wow + md(d.answer || ""));
 
   document.getElementById("terms").innerHTML = (d.key_terms || []).slice(0,4).map(t => `<div class="term"><b>${esc(t.term)}:</b> ${esc(t.meaning)}</div>`).join("");
 
@@ -488,7 +442,7 @@ function render(d){
 function reveal(html){
   clearTimeout(state.revealTimer);
   const el = document.getElementById("answer");
-  const parts = html.split(/(?=<h3>|<p>|<ul>)/);
+  const parts = html.split(/(?=<h3>|<p>|<ul>|<div class="wow">)/);
   el.innerHTML = ""; let i = 0;
   const step = () => {
     if (state.paused){ state.revealTimer = setTimeout(step, 300); return; }
@@ -518,9 +472,7 @@ async function restart(){
 function closeResults(){ document.getElementById("results").style.display = "none"; document.getElementById("clarifyPanel").style.display = "none"; }
 function backToStart(){
   stopAll();
-  ["q","clar","fq","otherInput"].forEach(clearBox);
-  document.querySelectorAll(".chip").forEach(x => x.classList.toggle("on", x.dataset.v === "All"));
-  document.getElementById("otherWrap").style.display = "none";
+  ["q","clar","fq"].forEach(clearBox);
   closeResults();
   state = { question:"", focus:"All", previous:"", data:null, controller:null, paused:false, lastReq:null, revealTimer:null, dykTimer:null };
   document.getElementById("pauseBtn").textContent = "⏸ Pause";
@@ -537,6 +489,21 @@ function showMessage(m){
   ["answer","terms","sources","keepArea","fups","strings"].forEach(id => document.getElementById(id).innerHTML = "");
 }
 function toast(m){ const t = document.getElementById("toast"); t.textContent = m; t.style.display = "block"; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = "none", 2200); }
+
+// Tell the website page how tall the tool is, so the frame grows with the answer
+(function(){
+  if (window.parent === window) return;
+  let last = 0;
+  const send = () => { const hgt = document.documentElement.scrollHeight; if (Math.abs(hgt - last) > 4){ last = hgt; window.parent.postMessage({ fiwHeight: hgt }, "*"); } };
+  new ResizeObserver(send).observe(document.body);
+  setInterval(send, 1000);
+})();
+
+// Search sent from the home page widget (?q=...)
+(function(){
+  const q = new URLSearchParams(location.search).get("q");
+  if (q && q.trim()){ document.getElementById("q").value = q.trim().slice(0, 600); startSearch(); }
+})();
 
 document.getElementById("q").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey){ e.preventDefault(); startSearch(); } });
 </script>

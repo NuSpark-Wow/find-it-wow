@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Find It...Wow! Widget</title>
+<style>
+  :root{ --navy:#17213f; --tile:#25335e; --orange:#ff7a1a; }
+  *{box-sizing:border-box}
+  body{margin:0;background:transparent;font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  .bar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px;background:var(--navy);border-radius:22px;padding:12px}
+  .label{background:var(--orange);color:#fff;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px 10px;cursor:pointer;border:none;font-family:inherit}
+  .label .ico{font-size:30px;line-height:1}
+  .label .small{font-size:15px;font-weight:600;margin-top:6px;opacity:.95}
+  .label .big{font-size:24px;font-weight:900;margin-top:2px;letter-spacing:.2px}
+  .search{min-width:0;background:var(--tile);border-radius:16px;padding:14px;display:flex;flex-direction:column;justify-content:center}
+  .row{display:flex;gap:10px}
+  .row input{flex:1;min-width:0;border:2px solid transparent;border-radius:12px;padding:12px 14px;font-size:17px;font-family:inherit}
+  .row input:focus{outline:none;border-color:var(--orange)}
+  .row button{background:var(--orange);color:#fff;border:none;border-radius:12px;padding:0 22px;font-size:17px;font-weight:800;cursor:pointer;font-family:inherit}
+  .tools{display:flex;gap:6px;margin-top:8px;align-items:center;flex-wrap:wrap}
+  .mini{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:3px 10px;font-size:12px;cursor:pointer}
+  .mini.on{background:var(--orange);border-color:var(--orange)}
+  .hint{color:#c9d3ee;font-size:12px;margin-left:auto}
+  .erasebox{display:none;margin-top:8px;background:#fff;border-radius:10px;padding:8px}
+  .erasebox small{display:block;color:#5d6678;margin-bottom:4px}
+  .erasebox .w{display:inline-block;margin:2px;padding:2px 8px;border-radius:6px;border:1px solid #e3e6ee;cursor:pointer}
+  .erasebox .w:hover{background:#ffd9d9;text-decoration:line-through}
+  @media(max-width:640px){
+    .bar{grid-template-columns:minmax(0,1fr)}
+    .row button{padding:0 14px;font-size:15px}
+    .row input{font-size:16px}
+    .label{flex-direction:row;gap:10px;padding:12px}
+    .label .small{margin-top:0}
+    .hint{display:none}
+  }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <button class="label" onclick="document.getElementById('fq').focus()">
+      <span class="ico">🔍</span>
+      <span>
+        <span class="small" style="display:block">Need a Detailed Answer?</span>
+        <span class="big" style="display:block">Find It...Wow!</span>
+      </span>
+    </button>
+    <div class="search">
+      <div class="row">
+        <input id="fq" aria-label="Your question" maxlength="600">
+        <button onclick="go()">Search</button>
+      </div>
+      <div class="tools">
+        <button class="mini" id="eraseBtn" onclick="toggleErase()">Erase</button>
+        <button class="mini" onclick="clearBox()">Clear</button>
+        <span class="hint">Live web answers with real sources</span>
+      </div>
+      <div class="erasebox" id="eraseBox"></div>
+    </div>
+  </div>
+
+<script>
+// ===== Change this to your Find It...Wow! page address when it's on your site =====
+const FIND_IT_PAGE = "https://nusparklearnwow.com/find-it-wow/";
+
+function go(){
+  const q = document.getElementById("fq").value.trim();
+  if (!q){ document.getElementById("fq").focus(); return; }
+  const url = FIND_IT_PAGE + (FIND_IT_PAGE.includes("?") ? "&" : "?") + "q=" + encodeURIComponent(q);
+  window.top.location.href = url;
+}
+document.getElementById("fq").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); go(); } });
+
+function clearBox(){ document.getElementById("fq").value = ""; refresh(); }
+function toggleErase(){
+  const box = document.getElementById("eraseBox"), btn = document.getElementById("eraseBtn");
+  const open = box.style.display !== "block";
+  box.style.display = open ? "block" : "none";
+  btn.classList.toggle("on", open); btn.textContent = open ? "Done" : "Erase";
+  refresh();
+}
+function refresh(){
+  const box = document.getElementById("eraseBox");
+  if (box.style.display !== "block") return;
+  const words = document.getElementById("fq").value.split(/\s+/).filter(Boolean);
+  box.innerHTML = "<small>Tap a word to erase it.</small>";
+  words.forEach((w, i) => {
+    const s = document.createElement("span"); s.className = "w"; s.textContent = w;
+    s.onclick = () => { words.splice(i, 1); document.getElementById("fq").value = words.join(" "); refresh(); };
+    box.appendChild(s);
+  });
+}
+document.getElementById("fq").addEventListener("input", refresh);
+</script>
+</body>
+</html>
