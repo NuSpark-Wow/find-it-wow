@@ -406,6 +406,7 @@ function handle(data){
     return;
   }
   if (data.type === "blocked"){ showMessage(data.message); return; }
+  if (data.question) state.question = data.question;
   state.data = data;
   render(data);
 }
