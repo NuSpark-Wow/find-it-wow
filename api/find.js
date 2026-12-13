@@ -69,6 +69,29 @@ async function claude(model, system, user, maxTokens) {
   return (data.content || []).filter(b => b.type === "text").map(b => b.text).join("");
 }
 
+// Forces the AI to return valid structured data (no broken quotes)
+async function claudeTool(model, system, user, maxTokens, name, schema) {
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "x-api-key": process.env.ANTHROPIC_API_KEY,
+      "anthropic-version": "2023-06-01",
+      "content-type": "application/json"
+    },
+    body: JSON.stringify({
+      model, max_tokens: maxTokens, system,
+      tools: [{ name, description: "Return the result.", input_schema: schema }],
+      tool_choice: { type: "tool", name },
+      messages: [{ role: "user", content: user }]
+    })
+  });
+  if (!r.ok) { const t = await r.text(); throw new Error("AI service error " + r.status + ": " + t.slice(0, 200)); }
+  const data = await r.json();
+  const block = (data.content || []).find(b => b.type === "tool_use");
+  if (!block) throw new Error("The AI didn't return a result");
+  return block.input;
+}
+
 function parseJSON(text) {
   const a = text.indexOf("{"), b = text.lastIndexOf("}");
   if (a < 0 || b < 0) throw new Error("Could not read the AI reply");
@@ -113,28 +136,35 @@ async function plan(question, focus, previous) {
   const today = new Date().toISOString().slice(0, 10);
   const system = `You plan web searches for Find It...Wow!, a live web search on a learning website. Today is ${today}.
 ${RULES}
-Reply with JSON only, no other text.`;
+`;
   const user = `Question: ${question}
 Focus area: ${focus || "All"}
 ${previous ? "This is a follow-up. Earlier question: " + previous : ""}
 
-Return JSON:
-{
- "status": "ok" | "clarify" | "blocked",
- "clarify_question": "one short clarifying question, only if the question is too vague to search well",
- "blocked_message": "a friendly one-paragraph note, only if the request breaks the house rules",
- "objective": "one standalone sentence describing what to find",
- "search_queries": ["2 or 3 keyword queries, 3-6 words each, naming the key topic"],
- "after_date": "YYYY-MM-DD only if the question is about recent news, otherwise empty",
- "engine_strings": {
-   "google": {"query": "a ready-to-paste Google search using 2-3 simple operators like quotes, site:, minus, OR", "tip": "one plain-English sentence explaining the operators used"},
-   "youtube": {"query": "...", "tip": "..."},
-   "reddit": {"query": "...", "tip": "..."},
-   "linkedin": {"query": "...", "tip": "..."}
- }
-}
-Use "clarify" sparingly — only for truly vague questions like "tell me about it".`;
-  return parseJSON(await claude(PLAN_MODEL, system, user, 900));
+Fill in the result:
+- status: "ok", "clarify" (only for truly vague questions like "tell me about it") or "blocked" (only if it breaks the house rules)
+- clean_question: the question with spelling and typos fixed, same meaning
+- clarify_question / blocked_message: only when status needs them
+- objective: one standalone sentence describing what to find
+- search_queries: 2 or 3 keyword queries, 3-6 words each, naming the key topic
+- after_date: YYYY-MM-DD only if the question is about recent news, otherwise empty
+- engine_strings: a ready-to-paste search for Google, YouTube, Reddit and LinkedIn, each using 2-3 simple operators (quotes, site:, minus, OR), with a one-sentence plain-English tip explaining the operators`;
+  const ENG = { type: "object", properties: { query: { type: "string" }, tip: { type: "string" } }, required: ["query", "tip"] };
+  const schema = {
+    type: "object",
+    properties: {
+      status: { type: "string", enum: ["ok", "clarify", "blocked"] },
+      clean_question: { type: "string" },
+      clarify_question: { type: "string" },
+      blocked_message: { type: "string" },
+      objective: { type: "string" },
+      search_queries: { type: "array", items: { type: "string" } },
+      after_date: { type: "string" },
+      engine_strings: { type: "object", properties: { google: ENG, youtube: ENG, reddit: ENG, linkedin: ENG }, required: ["google", "youtube", "reddit", "linkedin"] }
+    },
+    required: ["status", "clean_question", "objective", "search_queries", "engine_strings"]
+  };
+  return await claudeTool(PLAN_MODEL, system, user, 1200, "search_plan", schema);
 }
 
 // ---------- step 2: write the answer ----------
@@ -145,7 +175,7 @@ async function answer(question, focus, sources, length, previous) {
   const system = `You write answers for Find It...Wow!, a live web search on the Learn...Wow! learning website.
 ${RULES}
 Write from the numbered sources provided. Cite them inline like [1] or [2][5]. Don't invent facts the sources don't support; if sources disagree or are thin, say so. Bold the key words (**like this**). Warm, clear, plain English.
-Reply with JSON only, no other text.`;
+Only mention that Find It...Wow! doesn't rank companies or give local listings when the question actually asks for rankings, brands, "best" picks or nearby places.`;
   const src = sources.map(s => `[${s.n}] ${s.title}\nURL: ${s.url}\nDate: ${s.date || "unknown"}\n${s.excerpt}`).join("\n\n");
   const user = `Question: ${question}
 Focus area: ${focus || "All"}
@@ -155,15 +185,24 @@ Answer length: ${words}
 Sources:
 ${src || "(no sources found)"}
 
-Return JSON:
-{
- "answer": "markdown answer. Use ### for subheadings, **bold** keywords, - for bullets, and [n] citations",
- "key_terms": [{"term": "word", "meaning": "plain-English definition, one sentence"}] (exactly 4),
- "source_notes": [{"n": 1, "summary": "one-line plain-English summary of what this source covers", "keep": true}] (one per source; keep=false for anything off-topic or not family-friendly),
- "keep_learning": {"tool": "exact name from this list, or empty if none fits: ${TOOLS.join(" | ")}", "why": "one sentence"},
- "follow_ups": ["3 natural follow-up questions"]
-}`;
-  return parseJSON(await claude(ANSWER_MODEL, system, user, length === "double" ? 3200 : 1900));
+Fill in the result:
+- answer: markdown. Use ### for subheadings, **bold** keywords, - for bullets, and [n] citations
+- key_terms: exactly 4 words or phrases, each with a one-sentence plain-English meaning
+- source_notes: one per source: n, a one-line plain-English summary, and keep=false for anything off-topic or not family-friendly
+- keep_learning: the best matching tool name from this exact list, or empty if none fits, plus one sentence why: ${TOOLS.join(" | ")}
+- follow_ups: 3 natural follow-up questions`;
+  const schema = {
+    type: "object",
+    properties: {
+      answer: { type: "string" },
+      key_terms: { type: "array", items: { type: "object", properties: { term: { type: "string" }, meaning: { type: "string" } }, required: ["term", "meaning"] } },
+      source_notes: { type: "array", items: { type: "object", properties: { n: { type: "integer" }, summary: { type: "string" }, keep: { type: "boolean" } }, required: ["n", "summary", "keep"] } },
+      keep_learning: { type: "object", properties: { tool: { type: "string" }, why: { type: "string" } } },
+      follow_ups: { type: "array", items: { type: "string" } }
+    },
+    required: ["answer", "key_terms", "source_notes", "follow_ups"]
+  };
+  return await claudeTool(ANSWER_MODEL, system, user, length === "double" ? 3600 : 2200, "search_answer", schema);
 }
 
 // ---------- handler ----------
@@ -205,8 +244,9 @@ module.exports = async (req, res) => {
     if (p.status === "clarify" && !body.skipClarify) return send(res, 200, { type: "clarify", question: p.clarify_question });
 
     const queries = Array.isArray(p.search_queries) && p.search_queries.length ? p.search_queries : [question.slice(0, 60)];
-    const sources = await parallelSearch(p.objective || question, queries, p.after_date);
-    const out = await answer(question, focus, sources, "standard", previous);
+    const clean = (p.clean_question || question).slice(0, 600);
+    const sources = await parallelSearch(p.objective || clean, queries, p.after_date);
+    const out = await answer(clean, focus, sources, "standard", previous);
 
     const notes = {};
     (out.source_notes || []).forEach(s => { notes[s.n] = s; });
@@ -216,6 +256,7 @@ module.exports = async (req, res) => {
 
     return send(res, 200, {
       type: "answer",
+      question: clean,
       answer: out.answer,
       key_terms: out.key_terms || [],
       sources: kept,
