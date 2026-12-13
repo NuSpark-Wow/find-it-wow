@@ -189,13 +189,9 @@
       <div id="msgArea"></div>
       <div class="answer" id="answer"></div>
 
-      <div class="actions">
-        <button onclick="rewrite('double')">📄 Double Length</button>
-        <button onclick="rewrite('simple')">🧒 Simplify</button>
-        <button class="alt" onclick="copyForAI()">🤖 Copy for Another AI</button>
+      <div class="actions" style="grid-template-columns:1fr">
         <button class="alt" onclick="backToStart()">🔍 New Search</button>
       </div>
-      <p class="examples" style="margin-top:8px"><b>Gain Another Perspective:</b> tap "Copy for Another AI," paste it into ChatGPT, Gemini or any AI you use, and see what it adds.</p>
 
       <h2 class="sec">🔑 Key Words in Plain English</h2>
       <div class="terms" id="terms"></div>
@@ -434,16 +430,6 @@ async function followUp(text){
   } catch(e){ if (e.name !== "AbortError") showMessage(e.message); }
 }
 
-async function rewrite(length){
-  if (!state.data || !state.data.sources) return;
-  try {
-    const data = await call({ action:"rewrite", length, question:state.question, focus:state.focus, previous:state.previous, sources:state.data.sources });
-    state.data.answer = data.answer;
-    if (data.key_terms && data.key_terms.length) state.data.key_terms = data.key_terms;
-    render(state.data);
-  } catch(e){ if (e.name !== "AbortError") showMessage(e.message); }
-}
-
 // ---------- rendering ----------
 function esc(s){ return String(s||"").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c])); }
 function md(text){
@@ -544,12 +530,6 @@ function backToStart(){
 // ---------- copy ----------
 function copyText(t){
   navigator.clipboard.writeText(t).then(() => toast("Copied!")).catch(() => toast("Couldn't copy — please select and copy by hand."));
-}
-function copyForAI(){
-  if (!state.data) return;
-  const src = (state.data.sources || []).map(s => `[${s.n}] ${s.title} — ${s.url}`).join("\n");
-  const plain = document.getElementById("answer").innerText;
-  copyText(`Review, double-check, and add relevant images.\n\nQuestion: ${state.question}\n\n${plain}\n\nSources:\n${src}`);
 }
 function showMessage(m){
   document.getElementById("results").style.display = "block";
