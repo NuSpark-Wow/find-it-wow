@@ -187,7 +187,9 @@ async function answer(question, focus, sources, length, previous, extra) {
   const words = length === "double" ? "750-950 words with 3-4 short subheadings" :
     length === "simple" ? "120-180 words in very simple language a 10-year-old could follow" :
     "350-450 words with 2-3 short subheadings";
+  const today = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "America/New_York" });
   const system = `You write answers for Find It...Wow!, a live web search on the Learn...Wow! learning website.
+Today's date is ${today}. Judge every date in the sources against today: anything dated before today has already happened or been released, so never call it "coming soon" or "not out yet." Sources may have been written before an event, so describe past events as past.
 ${RULES}
 Write from the numbered sources provided. Cite them inline like [1] or [2][5]. Don't invent facts the sources don't support; if sources disagree or are thin, say so. Bold the key words (**like this**). Warm, clear, plain English.
 Answer in whatever shape fits the question best: a list, steps, a comparison or paragraphs.
