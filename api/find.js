@@ -64,7 +64,7 @@ async function claude(model, system, user, maxTokens) {
     },
     body: JSON.stringify({ model, max_tokens: maxTokens, system, messages: [{ role: "user", content: user }] })
   });
-  if (!r.ok) throw new Error("AI service error " + r.status);
+  if (!r.ok) { const t = await r.text(); throw new Error("AI service error " + r.status + ": " + t.slice(0, 200)); }
   const data = await r.json();
   return (data.content || []).filter(b => b.type === "text").map(b => b.text).join("");
 }
@@ -91,7 +91,7 @@ async function parallelSearch(objective, queries, afterDate) {
       advanced_settings: advanced
     })
   });
-  if (!r.ok) throw new Error("Search service error " + r.status);
+  if (!r.ok) { const t = await r.text(); throw new Error("Search service error " + r.status + ": " + t.slice(0, 200)); }
   const data = await r.json();
   return (data.results || []).slice(0, 8).map((x, i) => ({
     n: i + 1,
@@ -224,6 +224,7 @@ module.exports = async (req, res) => {
       engine_strings: p.engine_strings || {}
     });
   } catch (e) {
-    return send(res, 500, { error: "Something went wrong while searching. Please try again." });
+    console.error("find error:", e.message);
+    return send(res, 500, { error: "Something went wrong while searching. Please try again.", detail: String(e.message || "").replace(/sk-[A-Za-z0-9_-]+/g, "[key]") });
   }
 };
