@@ -108,9 +108,9 @@ function parseJSON(text) {
   return JSON.parse(text.slice(a, b + 1));
 }
 
-async function parallelSearch(objective, queries, afterDate) {
+async function parallelSearch(objective, queries, afterDate, maxResults) {
   const advanced = {
-    max_results: 8,
+    max_results: maxResults || 8,
     source_policy: { exclude_domains: [".xxx", ".adult", ".porn", ".sex"] }
   };
   if (afterDate && /^\d{4}-\d{2}-\d{2}$/.test(afterDate)) advanced.source_policy.after_date = afterDate;
@@ -126,12 +126,11 @@ async function parallelSearch(objective, queries, afterDate) {
   });
   if (!r.ok) { const t = await r.text(); throw new Error("Search service error " + r.status + ": " + t.slice(0, 200)); }
   const data = await r.json();
-  return (data.results || []).slice(0, 8).map((x, i) => ({
-    n: i + 1,
+  return (data.results || []).map(x => ({
     url: x.url,
     title: x.title || x.url,
     date: x.publish_date || "",
-    excerpt: (x.excerpts || []).join("\n").slice(0, 1800)
+    excerpt: (x.excerpts || []).join("\n").slice(0, 1500)
   }));
 }
 
@@ -158,6 +157,9 @@ Fill in the result:
 - objective: one standalone sentence describing what to find
 - search_queries: 2 or 3 keyword queries, 3-6 words each, naming the key topic
 - after_date: YYYY-MM-DD only if the question is about recent news, otherwise empty
+- is_list: true if the question asks for a list (top 10, best, greatest, most famous, examples of), otherwise false
+- list_size: how many items were asked for (default 10 for lists, 0 if not a list)
+- extra_queries: only for lists, 3 more keyword queries from different angles that would surface more items (for example "famous statues United States list", "iconic American monuments sculptures"); empty for non-lists
 - engine_strings: a ready-to-paste search for Google, YouTube, Reddit and LinkedIn, each using 2-3 simple operators (quotes, site:, minus, OR), with a one-sentence plain-English tip explaining the operators`;
   const ENG = { type: "object", properties: { query: { type: "string" }, tip: { type: "string" } }, required: ["query", "tip"] };
   const schema = {
@@ -170,6 +172,9 @@ Fill in the result:
       objective: { type: "string" },
       search_queries: { type: "array", items: { type: "string" } },
       after_date: { type: "string" },
+      is_list: { type: "boolean" },
+      list_size: { type: "integer" },
+      extra_queries: { type: "array", items: { type: "string" } },
       engine_strings: { type: "object", properties: { google: ENG, youtube: ENG, reddit: ENG, linkedin: ENG }, required: ["google", "youtube", "reddit", "linkedin"] }
     },
     required: ["status", "clean_question", "objective", "search_queries", "engine_strings"]
@@ -178,7 +183,7 @@ Fill in the result:
 }
 
 // ---------- step 2: write the answer ----------
-async function answer(question, focus, sources, length, previous) {
+async function answer(question, focus, sources, length, previous, extra) {
   const words = length === "double" ? "750-950 words with 3-4 short subheadings" :
     length === "simple" ? "120-180 words in very simple language a 10-year-old could follow" :
     "350-450 words with 2-3 short subheadings";
@@ -192,6 +197,7 @@ Only mention that Find It...Wow! doesn't rank companies or give local listings w
 Focus area: ${focus || "All"}
 ${previous ? "Earlier question in this visit: " + previous : ""}
 Answer length: ${words}
+${extra || ""}
 
 Sources:
 ${src || "(no sources found)"}
@@ -235,17 +241,6 @@ module.exports = async (req, res) => {
   if (!question) return send(res, 400, { error: "Please type a question first." });
 
   try {
-    // Rewrite an answer from sources already found (no new search)
-    if (action === "rewrite") {
-      const sources = Array.isArray(body.sources) ? body.sources.slice(0, 8).map((s, i) => ({
-        n: i + 1, url: String(s.url || ""), title: String(s.title || ""), date: String(s.date || ""),
-        excerpt: String(s.excerpt || "").slice(0, 1800)
-      })) : [];
-      const length = body.length === "simple" ? "simple" : "double";
-      const out = await answer(question, focus, sources, length, previous);
-      return send(res, 200, { type: "answer", answer: out.answer, key_terms: out.key_terms || [], follow_ups: out.follow_ups || [] });
-    }
-
     if (await overLimit(req)) {
       return send(res, 429, { error: "You've reached today's search limit. Come back tomorrow for more!" });
     }
@@ -256,8 +251,18 @@ module.exports = async (req, res) => {
 
     const queries = Array.isArray(p.search_queries) && p.search_queries.length ? p.search_queries : [question.slice(0, 60)];
     const clean = (p.clean_question || question).slice(0, 600);
-    const sources = await parallelSearch(p.objective || clean, queries, p.after_date);
-    const out = await answer(clean, focus, sources, "standard", previous);
+    let found = await parallelSearch(p.objective || clean, queries, p.after_date, 8);
+    const isList = !!p.is_list;
+    if (isList && Array.isArray(p.extra_queries) && p.extra_queries.length) {
+      try {
+        const more = await parallelSearch((p.objective || clean) + " Find as many distinct examples as possible.", p.extra_queries, p.after_date, 10);
+        const seen = new Set(found.map(f => f.url));
+        more.forEach(m => { if (!seen.has(m.url)) { seen.add(m.url); found.push(m); } });
+      } catch (e) { /* keep the first round */ }
+    }
+    const sources = found.slice(0, isList ? 16 : 8).map((x, i) => ({ n: i + 1, ...x }));
+    const listNote = isList ? `This is a list question. Aim for ${p.list_size || 10} items, using every source. Include only items you can describe with real facts from the sources; never add filler like "the excerpt doesn't give details." If the sources truly support fewer, give what they support and say how many in one short sentence.` : "";
+    const out = await answer(clean, focus, sources, "standard", previous, listNote);
 
     const notes = {};
     (out.source_notes || []).forEach(s => { notes[s.n] = s; });
