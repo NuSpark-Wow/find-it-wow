@@ -18,8 +18,9 @@
   .tile span{display:block;font-size:26px;margin-bottom:4px}
   @media(max-width:640px){.banner{grid-template-columns:repeat(4,1fr)}}
   .hero{background:var(--navy);color:#fff;border-radius:18px;padding:22px 20px;position:relative;overflow:hidden}
-  .hero h1{margin:0;font-size:32px;letter-spacing:.3px}
-  .hero h1 em{color:var(--gold);font-style:normal}
+  .hero h1{margin:0;font-size:32px;letter-spacing:.3px;color:#fff !important;padding:0 !important;line-height:1.2 !important}
+  .hero h1 em{color:var(--gold) !important;font-style:normal}
+  .hero p{color:#d9e2f5 !important;padding:0 !important}
   .hero p{margin:6px 0 0;color:#d9e2f5}
   .controls{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
   .controls button{background:#fff;border:1.5px solid var(--navy2);color:var(--navy2);border-radius:20px;padding:6px 14px;font-weight:600;cursor:pointer;font-size:13px}
@@ -231,7 +232,7 @@ const TOOL_LINKS = {
   "The Science and Math of Life": "https://nusparklearnwow.com/"
 };
 
-const API = "/api/find";
+const API = "https://find-it-wow.vercel.app/api/find";
 const FACTS = [
   "The first website went live in <b>1991</b> at CERN, the European physics lab.",
   "Google's name comes from <b>googol</b> — the number 1 followed by 100 zeros.",
@@ -494,7 +495,7 @@ function toast(m){ const t = document.getElementById("toast"); t.textContent = m
 (function(){
   if (window.parent === window) return;
   let last = 0;
-  const send = () => { const hgt = document.documentElement.scrollHeight; if (Math.abs(hgt - last) > 4){ last = hgt; window.parent.postMessage({ fiwHeight: hgt }, "*"); } };
+  const send = () => { const wrap = document.querySelector(".wrap"); const hgt = Math.ceil(wrap.getBoundingClientRect().height) + 10; if (Math.abs(hgt - last) > 4){ last = hgt; window.parent.postMessage({ fiwHeight: hgt }, "*"); } };
   new ResizeObserver(send).observe(document.body);
   setInterval(send, 1000);
 })();
