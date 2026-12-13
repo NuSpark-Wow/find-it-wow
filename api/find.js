@@ -69,7 +69,18 @@ async function claude(model, system, user, maxTokens) {
   return (data.content || []).filter(b => b.type === "text").map(b => b.text).join("");
 }
 
-// Forces the AI to return valid structured data (no broken quotes)
+// Structured outputs: the AI must return data that matches the schema (no broken quotes)
+function strictify(node) {
+  if (node && typeof node === "object") {
+    if (node.type === "object") {
+      node.additionalProperties = false;
+      node.required = Object.keys(node.properties || {});
+    }
+    Object.values(node.properties || {}).forEach(strictify);
+    if (node.items) strictify(node.items);
+  }
+  return node;
+}
 async function claudeTool(model, system, user, maxTokens, name, schema) {
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -80,16 +91,14 @@ async function claudeTool(model, system, user, maxTokens, name, schema) {
     },
     body: JSON.stringify({
       model, max_tokens: maxTokens, system,
-      tools: [{ name, description: "Return the result.", input_schema: schema }],
-      tool_choice: { type: "tool", name },
+      output_config: { format: { type: "json_schema", schema: strictify(schema) } },
       messages: [{ role: "user", content: user }]
     })
   });
   if (!r.ok) { const t = await r.text(); throw new Error("AI service error " + r.status + ": " + t.slice(0, 200)); }
   const data = await r.json();
-  const block = (data.content || []).find(b => b.type === "tool_use");
-  if (!block) throw new Error("The AI didn't return a result");
-  return block.input;
+  const text = (data.content || []).filter(x => x.type === "text").map(x => x.text).join("");
+  return JSON.parse(text);
 }
 
 function parseJSON(text) {
@@ -144,7 +153,7 @@ ${previous ? "This is a follow-up. Earlier question: " + previous : ""}
 Fill in the result:
 - status: "ok", "clarify" (only for truly vague questions like "tell me about it") or "blocked" (only if it breaks the house rules)
 - clean_question: the question with spelling and typos fixed, same meaning
-- clarify_question / blocked_message: only when status needs them
+- clarify_question / blocked_message: only when status needs them, otherwise empty strings
 - objective: one standalone sentence describing what to find
 - search_queries: 2 or 3 keyword queries, 3-6 words each, naming the key topic
 - after_date: YYYY-MM-DD only if the question is about recent news, otherwise empty
@@ -175,7 +184,8 @@ async function answer(question, focus, sources, length, previous) {
   const system = `You write answers for Find It...Wow!, a live web search on the Learn...Wow! learning website.
 ${RULES}
 Write from the numbered sources provided. Cite them inline like [1] or [2][5]. Don't invent facts the sources don't support; if sources disagree or are thin, say so. Bold the key words (**like this**). Warm, clear, plain English.
-Only mention that Find It...Wow! doesn't rank companies or give local listings when the question actually asks for rankings, brands, "best" picks or nearby places.`;
+Answer in whatever shape fits the question best: a list, steps, a comparison or paragraphs.
+Only mention that Find It...Wow! doesn't rank companies or give local listings when the question actually asks to rank companies, brands, products or nearby businesses.`;
   const src = sources.map(s => `[${s.n}] ${s.title}\nURL: ${s.url}\nDate: ${s.date || "unknown"}\n${s.excerpt}`).join("\n\n");
   const user = `Question: ${question}
 Focus area: ${focus || "All"}
@@ -189,7 +199,7 @@ Fill in the result:
 - answer: markdown. Use ### for subheadings, **bold** keywords, - for bullets, and [n] citations
 - key_terms: exactly 4 words or phrases, each with a one-sentence plain-English meaning
 - source_notes: one per source: n, a one-line plain-English summary, and keep=false for anything off-topic or not family-friendly
-- keep_learning: the best matching tool name from this exact list, or empty if none fits, plus one sentence why: ${TOOLS.join(" | ")}
+- keep_learning: the best matching tool name from this exact list, or empty strings if none fits, plus one sentence why: ${TOOLS.join(" | ")}
 - follow_ups: 3 natural follow-up questions`;
   const schema = {
     type: "object",
